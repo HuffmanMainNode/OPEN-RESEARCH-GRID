@@ -63,7 +63,11 @@ def _read_json(path: Path) -> dict[str, Any]:
             after = os.fstat(stream.fileno())
         if len(raw) > MAX_RECORD_BYTES:
             raise RegistryError(f"Target record {path.name} exceeds {MAX_RECORD_BYTES} byte limit.")
-        if after.st_size != before.st_size or len(raw) != after.st_size:
+        if (
+            after.st_size != before.st_size
+            or len(raw) != after.st_size
+            or after.st_mtime_ns != before.st_mtime_ns
+        ):
             raise RegistryError(f"Target record {path.name} changed while being read.")
         text = raw.decode("utf-8", errors="strict")
         data = json.loads(text, object_pairs_hook=_unique_object)
