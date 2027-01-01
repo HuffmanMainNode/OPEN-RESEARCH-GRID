@@ -69,6 +69,6 @@ Read [SECURITY.md](SECURITY.md) and [CONTRIBUTING.md](CONTRIBUTING.md). Use esta
 
 No license has been selected yet. Until an explicit license is added, default copyright rules apply; do not assume reuse, modification, or redistribution is permitted. This decision is tracked in [ROADMAP.md](ROADMAP.md).
 
-## Roadmap and contribution
+## Testing and releases\n\nCI verifies Linux and Windows on Python 3.10–3.12, including compilation, automated tests, dependency consistency, source/wheel builds, and installed-wheel CLI smoke tests. See [quality gates](docs/testing/QUALITY-GATES.md) and the mandatory [pre-release checklist](PRE-RELEASE-CHECKLIST.md).\n\n## Roadmap and contribution
 
 See [ROADMAP.md](ROADMAP.md) for shipped versus planned work and [CONTRIBUTING.md](CONTRIBUTING.md) to participate. Planned capabilities are not represented as implemented.
