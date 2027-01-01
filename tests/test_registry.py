@@ -73,6 +73,21 @@ def test_corrupt_json_is_not_silently_ignored(tmp_path):
     with pytest.raises(RegistryError, match="Cannot read"):
         list_targets(tmp_path)
 
+def test_duplicate_json_keys_are_rejected(tmp_path):
+    path = tmp_path / "duplicate.json"
+    path.write_text('{"id":"first","id":"second"}', encoding="utf-8")
+    with pytest.raises(RegistryError, match="Duplicate JSON object key"):
+        load_target("duplicate", tmp_path)
+
+
+def test_oversized_target_record_is_rejected(tmp_path):
+    from org.registry import MAX_RECORD_BYTES
+    path = tmp_path / "large.json"
+    path.write_bytes(b" " * (MAX_RECORD_BYTES + 1))
+    with pytest.raises(RegistryError, match="byte limit"):
+        load_target("large", tmp_path)
+
+
 
 def test_non_object_json_is_rejected(tmp_path):
     tmp_path.mkdir(exist_ok=True)
@@ -100,6 +115,9 @@ def test_valid_source_and_capability_pass(tmp_path):
     "file:///etc/passwd",
     "//example.org/path",
     "https://user:pass@example.org/private",
+    "https://example.org:bad/path",
+    " https://example.org/",
+    "https://example.org/path with spaces",
     "not a url",
     [],
     None,
