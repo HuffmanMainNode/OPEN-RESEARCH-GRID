@@ -20,6 +20,10 @@ def test_cli_create_list_inspect_validate_export(tmp_path, capsys):
     assert code == 0
     assert '"id": "demo-target"' in out.out
 
+    record_path = tmp_path / "registry" / "demo-target.json"
+    record = __import__("json").loads(record_path.read_text(encoding="utf-8"))
+    record["research_question"] = "What is the documented behavior of this example target?"
+    record_path.write_text(__import__("json").dumps(record), encoding="utf-8")
     code, out = invoke(["--registry", root, "target", "validate", "demo-target"], capsys)
     assert code == 0
     assert "Validation passed" in out.out
