@@ -133,7 +133,7 @@ def validate_target(record: dict[str, Any]) -> list[str]:
     for field in ("title", "status", "research_question"):
         if field in record and (not isinstance(record[field], str) or not record[field].strip()):
             errors.append(f"Field '{field}' must be a non-empty string.")
-    if record.get("status") not in TARGET_STATUSES:
+    if not isinstance(record.get("status"), str) or record.get("status") not in TARGET_STATUSES:
         errors.append(f"Invalid target status: {record.get('status')!r}.")
 
     sources = record.get("sources", [])
@@ -152,7 +152,7 @@ def validate_target(record: dict[str, Any]) -> list[str]:
             if source.get("accessed_at") and not _is_iso_date(source["accessed_at"]):
                 errors.append(f"Source {index} accessed_at must be an ISO 8601 calendar date (YYYY-MM-DD).")
             level = source.get("evidence_level")
-            if level and level not in EVIDENCE_LEVELS:
+            if level and (not isinstance(level, str) or level not in EVIDENCE_LEVELS):
                 errors.append(f"Source {index} has invalid evidence_level {level!r}.")
 
     capabilities = record.get("capabilities", [])
