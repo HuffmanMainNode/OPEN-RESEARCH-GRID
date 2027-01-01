@@ -1,0 +1,37 @@
+# Pre-release checklist
+
+Use this checklist for every alpha, beta, release candidate, and stable release. Do not publish a pre-release merely because packaging completed.
+
+## Candidate identity
+- [ ] Version follows the project's versioning policy.
+- [ ] Candidate tag points to the exact commit under review.
+- [ ] Changelog describes changes, compatibility, and known limitations.
+- [ ] README and install instructions match the candidate.
+
+## Automated verification
+- [ ] All six Linux/Windows × Python 3.10/3.11/3.12 jobs completed successfully on the exact candidate SHA.
+- [ ] Source and tests compile.
+- [ ] Full automated test suite passes.
+- [ ] Dependency consistency check passes.
+- [ ] Source distribution and wheel build successfully.
+- [ ] Built wheel installs and CLI smoke tests pass.
+- [ ] No required job remains queued, in progress, skipped without explanation, or failed.
+
+## Engineering review
+- [ ] Changed code has tests for normal, boundary, and malformed inputs.
+- [ ] Regression tests cover every defect fixed for this candidate.
+- [ ] Error paths are understandable and do not silently discard important failures.
+- [ ] No secrets, private data, or unintended generated files are included.
+- [ ] Dependencies, licenses, and provenance are reviewed.
+- [ ] Security and privacy implications are documented.
+- [ ] Documentation does not overstate implemented capabilities.
+
+## Publication
+- [ ] Artifact names and checksums are verified.
+- [ ] Release notes state supported platforms and known limitations.
+- [ ] Candidate is marked as a pre-release only after all required gates pass.
+- [ ] Stable release waits for candidate feedback and any required fixes.
+
+## Current initial milestone status
+
+The first implementation has a green historical CI run for the original baseline. The expanded test suite and strengthened build pipeline are being verified now. Do not treat the baseline run as proof that later commits passed. No pre-release should be published until the candidate SHA satisfies every gate above.
