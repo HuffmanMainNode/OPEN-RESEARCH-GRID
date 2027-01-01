@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -64,13 +65,35 @@ def new_target(slug: str, title: str | None = None, registry: Path | None = None
         "release_review": {"security_reviewed": False, "license_reviewed": False, "privacy_reviewed": False},
         "notes": [],
     }
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if path.parent.is_symlink() or not path.parent.is_dir():
+            raise RegistryError("Registry directory must be a real directory, not a symbolic link.")
+        # O_EXCL makes creation atomic: concurrent creators cannot overwrite one another.
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+        if hasattr(os, "O_NOFOLLOW"):
+            flags |= os.O_NOFOLLOW
+        descriptor = os.open(path, flags, 0o600)
+    except FileExistsError as exc:
+        raise RegistryError(f"Target already exists: {slug}") from exc
+    except OSError as exc:
+        raise RegistryError(f"Cannot create target record {slug}: {exc}") from exc
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as stream:
+            stream.write(json.dumps(record, indent=2) + "\n")
+    except OSError as exc:
+        try:
+            path.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise RegistryError(f"Cannot write target record {slug}: {exc}") from exc
     return record
 
 
 def load_target(slug: str, registry: Path | None = None) -> dict[str, Any]:
     path = target_path(slug, registry)
+    if path.is_symlink():
+        raise RegistryError(f"Refusing to read a symbolic link: {path.name}")
     if not path.is_file():
         raise RegistryError(f"Target not found: {slug}")
     return _read_json(path)
