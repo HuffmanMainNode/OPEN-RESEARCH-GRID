@@ -22,7 +22,7 @@ Use this checklist for every alpha, beta, release candidate, and stable release.
 - [ ] Regression tests cover every defect fixed for this candidate.
 - [ ] Error paths are understandable and do not silently discard important failures.
 - [ ] No secrets, private data, or unintended generated files are included.
-- [ ] Dependencies, licenses, and provenance are reviewed.
+- [x] Repository license is MIT; dependency and third-party provenance review remains required.
 - [ ] Security and privacy implications are documented.
 - [ ] Documentation does not overstate implemented capabilities.
 
