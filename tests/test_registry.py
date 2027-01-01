@@ -28,6 +28,11 @@ def capability(**overrides):
     return item
 
 
+def complete_draft(item):
+    item["research_question"] = "What documented behavior does this target expose?"
+    return item
+
+
 def test_create_and_load_target(tmp_path):
     item = new_target("sample-library", registry=tmp_path)
     assert item["id"] == "sample-library"
@@ -84,7 +89,7 @@ def test_new_record_is_created_as_incomplete_draft(tmp_path):
 
 
 def test_valid_source_and_capability_pass(tmp_path):
-    item = new_target("sample-library", registry=tmp_path)
+    item = complete_draft(new_target("sample-library", registry=tmp_path))
     item["sources"] = [source()]
     item["capabilities"] = [capability()]
     assert validate_target(item) == []
@@ -96,24 +101,33 @@ def test_valid_source_and_capability_pass(tmp_path):
     "//example.org/path",
     "https://user:pass@example.org/private",
     "not a url",
+    [],
+    None,
 ])
 def test_unsafe_or_invalid_source_urls_rejected(tmp_path, url):
-    item = new_target("sample-library", registry=tmp_path)
+    item = complete_draft(new_target("sample-library", registry=tmp_path))
     item["sources"] = [source(url=url)]
     assert any("URL must be an absolute HTTP(S)" in e for e in validate_target(item))
 
 
-@pytest.mark.parametrize("date_value", ["31-12-2026", "2026-13-01", "yesterday", ""])
+@pytest.mark.parametrize("date_value", ["31-12-2026", "2026-13-01", "yesterday", "", None, []])
 def test_invalid_access_dates_rejected(tmp_path, date_value):
-    item = new_target("sample-library", registry=tmp_path)
+    item = complete_draft(new_target("sample-library", registry=tmp_path))
     item["sources"] = [source(accessed_at=date_value)]
     assert any("accessed_at must be an ISO 8601" in e for e in validate_target(item))
 
 
-@pytest.mark.parametrize("level", ["GUESSED", "verified", [], {}, None])
+@pytest.mark.parametrize("level", ["GUESSED", "verified", [], {}, None, 1])
 def test_invalid_source_evidence_levels_rejected(tmp_path, level):
-    item = new_target("sample-library", registry=tmp_path)
+    item = complete_draft(new_target("sample-library", registry=tmp_path))
     item["sources"] = [source(evidence_level=level)]
+    assert any("invalid evidence_level" in e for e in validate_target(item))
+
+
+@pytest.mark.parametrize("level", ["GUESSED", "verified", [], {}, None, 1])
+def test_invalid_capability_evidence_levels_rejected(tmp_path, level):
+    item = complete_draft(new_target("sample-library", registry=tmp_path))
+    item["capabilities"] = [capability(evidence_level=level)]
     assert any("invalid evidence_level" in e for e in validate_target(item))
 
 
@@ -164,3 +178,15 @@ def test_invalid_top_level_types_do_not_crash_validator(tmp_path):
 
 def test_validator_rejects_non_object_record():
     assert validate_target([]) == ["Target record must be a JSON object."]
+
+
+def test_registry_refuses_symlink_records(tmp_path):
+    target = tmp_path / "real.json"
+    target.write_text("{}", encoding="utf-8")
+    link = tmp_path / "linked.json"
+    try:
+        link.symlink_to(target)
+    except (OSError, NotImplementedError):
+        pytest.skip("Symlink creation is unavailable for this runner.")
+    with pytest.raises(RegistryError, match="symbolic link"):
+        list_targets(tmp_path)
