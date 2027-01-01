@@ -1,96 +1,186 @@
 """Filesystem-backed target registry; standard-library only."""
 from __future__ import annotations
+
 import json
 import re
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,62}$")
 EVIDENCE_LEVELS = {"VERIFIED", "DOCUMENTED", "INFERRED", "HYPOTHESIS", "UNKNOWN", "BLOCKED"}
+TARGET_STATUSES = {"proposed", "researching", "mapped", "implementation", "validated", "released", "blocked", "archived"}
+
 
 class RegistryError(ValueError):
     """Invalid registry operation."""
 
+
 def default_registry() -> Path:
     return Path.cwd() / ".org" / "targets"
 
+
 def validate_slug(slug: str) -> None:
-    if not SLUG_RE.fullmatch(slug):
+    if not isinstance(slug, str) or not SLUG_RE.fullmatch(slug):
         raise RegistryError("Target ID must be 2-63 lowercase letters, numbers, or hyphens.")
+
 
 def target_path(slug: str, registry: Path | None = None) -> Path:
     validate_slug(slug)
     return (registry or default_registry()) / f"{slug}.json"
 
+
+def _read_json(path: Path) -> dict[str, Any]:
+    if path.is_symlink():
+        raise RegistryError(f"Refusing to read a symbolic link: {path.name}")
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError, OSError) as exc:
+        raise RegistryError(f"Cannot read target record {path.name}: {exc}") from exc
+    if not isinstance(data, dict):
+        raise RegistryError(f"Target record {path.name} must contain a JSON object.")
+    return data
+
+
 def new_target(slug: str, title: str | None = None, registry: Path | None = None) -> dict[str, Any]:
     path = target_path(slug, registry)
-    if path.exists():
+    if path.exists() or path.is_symlink():
         raise RegistryError(f"Target already exists: {slug}")
     now = datetime.now(timezone.utc).isoformat()
-    record = {
-        "schema_version": "1.0", "id": slug,
-        "title": title or slug.replace("-", " ").title(), "status": "proposed",
-        "created_at": now, "updated_at": now, "research_question": "",
-        "scope": {"in_scope": [], "out_of_scope": []}, "sources": [],
+    record: dict[str, Any] = {
+        "schema_version": "1.0",
+        "id": slug,
+        "title": title or slug.replace("-", " ").title(),
+        "status": "proposed",
+        "created_at": now,
+        "updated_at": now,
+        "research_question": "",
+        "scope": {"in_scope": [], "out_of_scope": []},
+        "sources": [],
         "capabilities": [],
         "implementation": {"approach": "", "status": "not_started", "notes": []},
         "validation": {"status": "not_run", "checks": [], "known_limitations": []},
         "release_review": {"security_reviewed": False, "license_reviewed": False, "privacy_reviewed": False},
-        "notes": []
+        "notes": [],
     }
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
     return record
 
+
 def load_target(slug: str, registry: Path | None = None) -> dict[str, Any]:
     path = target_path(slug, registry)
     if not path.is_file():
         raise RegistryError(f"Target not found: {slug}")
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (json.JSONDecodeError, OSError) as exc:
-        raise RegistryError(f"Cannot read target record {slug}: {exc}") from exc
-    if not isinstance(data, dict):
-        raise RegistryError(f"Target record {slug} must be a JSON object.")
-    return data
+    return _read_json(path)
+
 
 def list_targets(registry: Path | None = None) -> list[dict[str, Any]]:
     root = registry or default_registry()
     if not root.exists():
         return []
+    if not root.is_dir():
+        raise RegistryError(f"Registry path is not a directory: {root}")
     items = []
     for path in sorted(root.glob("*.json")):
-        try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-            if isinstance(data, dict):
-                items.append(data)
-        except (json.JSONDecodeError, OSError):
+        if path.is_symlink():
+            raise RegistryError(f"Refusing symbolic link in registry: {path.name}")
+        if not path.is_file():
             continue
+        items.append(_read_json(path))
     return items
 
+
+def _is_iso_date(value: Any) -> bool:
+    if not isinstance(value, str):
+        return False
+    try:
+        date.fromisoformat(value)
+        return True
+    except ValueError:
+        return False
+
+
+def _valid_http_url(value: Any) -> bool:
+    if not isinstance(value, str):
+        return False
+    try:
+        parsed = urlsplit(value)
+        return parsed.scheme in {"http", "https"} and bool(parsed.hostname) and not parsed.username and not parsed.password
+    except ValueError:
+        return False
+
+
 def validate_target(record: dict[str, Any]) -> list[str]:
-    errors = []
-    for field in ("schema_version", "id", "title", "status", "research_question", "sources", "capabilities"):
+    """Return all detectable dossier errors; an empty list means schema checks pass."""
+    errors: list[str] = []
+    if not isinstance(record, dict):
+        return ["Target record must be a JSON object."]
+
+    required = ("schema_version", "id", "title", "status", "research_question", "sources", "capabilities")
+    for field in required:
         if field not in record:
             errors.append(f"Missing required field: {field}")
+
+    if record.get("schema_version") != "1.0":
+        errors.append("schema_version must be '1.0'.")
     try:
-        validate_slug(str(record.get("id", "")))
+        validate_slug(record.get("id"))
     except RegistryError as exc:
         errors.append(str(exc))
-    if not isinstance(record.get("sources", []), list):
+
+    for field in ("title", "status", "research_question"):
+        if field in record and (not isinstance(record[field], str) or not record[field].strip()):
+            errors.append(f"Field '{field}' must be a non-empty string.")
+    if record.get("status") not in TARGET_STATUSES:
+        errors.append(f"Invalid target status: {record.get('status')!r}.")
+
+    sources = record.get("sources", [])
+    if not isinstance(sources, list):
         errors.append("Field 'sources' must be a list.")
     else:
-        for i, source in enumerate(record.get("sources", [])):
+        for index, source in enumerate(sources):
             if not isinstance(source, dict):
-                errors.append(f"Source {i} must be an object.")
+                errors.append(f"Source {index} must be an object.")
                 continue
             for field in ("title", "url", "accessed_at", "evidence_level"):
-                if not source.get(field):
-                    errors.append(f"Source {i} is missing '{field}'.")
+                if not isinstance(source.get(field), str) or not source[field].strip():
+                    errors.append(f"Source {index} is missing a non-empty '{field}'.")
+            if source.get("url") and not _valid_http_url(source["url"]):
+                errors.append(f"Source {index} URL must be an absolute HTTP(S) URL without embedded credentials.")
+            if source.get("accessed_at") and not _is_iso_date(source["accessed_at"]):
+                errors.append(f"Source {index} accessed_at must be an ISO 8601 calendar date (YYYY-MM-DD).")
             level = source.get("evidence_level")
             if level and level not in EVIDENCE_LEVELS:
-                errors.append(f"Source {i} has invalid evidence_level '{level}'.")
-    if not isinstance(record.get("capabilities", []), list):
+                errors.append(f"Source {index} has invalid evidence_level {level!r}.")
+
+    capabilities = record.get("capabilities", [])
+    if not isinstance(capabilities, list):
         errors.append("Field 'capabilities' must be a list.")
+    else:
+        for index, capability in enumerate(capabilities):
+            if not isinstance(capability, dict):
+                errors.append(f"Capability {index} must be an object.")
+                continue
+            for field in ("name", "description", "evidence_level", "validation_method"):
+                if not isinstance(capability.get(field), str) or not capability[field].strip():
+                    errors.append(f"Capability {index} is missing a non-empty '{field}'.")
+            level = capability.get("evidence_level")
+            if level and level not in EVIDENCE_LEVELS:
+                errors.append(f"Capability {index} has invalid evidence_level {level!r}.")
+
+    scope = record.get("scope")
+    if scope is not None:
+        if not isinstance(scope, dict):
+            errors.append("Field 'scope' must be an object.")
+        else:
+            for field in ("in_scope", "out_of_scope"):
+                if field in scope and (not isinstance(scope[field], list) or any(not isinstance(x, str) for x in scope[field])):
+                    errors.append(f"scope.{field} must be a list of strings.")
+
+    for field in ("created_at", "updated_at"):
+        if field in record and not isinstance(record[field], str):
+            errors.append(f"Field '{field}' must be a string.")
+
     return errors
