@@ -190,3 +190,39 @@ def test_registry_refuses_symlink_records(tmp_path):
         pytest.skip("Symlink creation is unavailable for this runner.")
     with pytest.raises(RegistryError, match="symbolic link"):
         list_targets(tmp_path)
+
+
+def test_atomic_creation_never_overwrites_existing_file(tmp_path):
+    from org.registry import new_target
+
+    new_target("sample-library", registry=tmp_path)
+    original = (tmp_path / "sample-library.json").read_bytes()
+    with pytest.raises(RegistryError, match="already exists"):
+        new_target("sample-library", registry=tmp_path)
+    assert (tmp_path / "sample-library.json").read_bytes() == original
+
+
+def test_new_target_rejects_symlink_registry_directory(tmp_path):
+    from org.registry import new_target
+
+    real = tmp_path / "real"
+    real.mkdir()
+    linked = tmp_path / "linked"
+    try:
+        linked.symlink_to(real, target_is_directory=True)
+    except (OSError, NotImplementedError):
+        pytest.skip("Symlink creation is unavailable for this runner.")
+    with pytest.raises(RegistryError, match="symbolic link"):
+        new_target("sample-library", registry=linked)
+
+
+def test_load_target_rejects_symlink_record(tmp_path):
+    real = tmp_path / "real.json"
+    real.write_text("{}", encoding="utf-8")
+    linked = tmp_path / "sample-library.json"
+    try:
+        linked.symlink_to(real)
+    except (OSError, NotImplementedError):
+        pytest.skip("Symlink creation is unavailable for this runner.")
+    with pytest.raises(RegistryError, match="symbolic link"):
+        load_target("sample-library", tmp_path)
