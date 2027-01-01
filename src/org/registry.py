@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import stat
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -12,6 +13,7 @@ from urllib.parse import urlsplit
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,62}$")
 EVIDENCE_LEVELS = {"VERIFIED", "DOCUMENTED", "INFERRED", "HYPOTHESIS", "UNKNOWN", "BLOCKED"}
 TARGET_STATUSES = {"proposed", "researching", "mapped", "implementation", "validated", "released", "blocked", "archived"}
+MAX_RECORD_BYTES = 1_048_576
 
 
 class RegistryError(ValueError):
@@ -32,13 +34,46 @@ def target_path(slug: str, registry: Path | None = None) -> Path:
     return (registry or default_registry()) / f"{slug}.json"
 
 
+def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise RegistryError(f"Duplicate JSON object key in target record: {key!r}")
+        result[key] = value
+    return result
+
+
 def _read_json(path: Path) -> dict[str, Any]:
     if path.is_symlink():
         raise RegistryError(f"Refusing to read a symbolic link: {path.name}")
+    descriptor = -1
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        flags = os.O_RDONLY
+        if hasattr(os, "O_NOFOLLOW"):
+            flags |= os.O_NOFOLLOW
+        descriptor = os.open(path, flags)
+        before = os.fstat(descriptor)
+        if not stat.S_ISREG(before.st_mode):
+            raise RegistryError(f"Target record {path.name} must be a regular file.")
+        if before.st_size > MAX_RECORD_BYTES:
+            raise RegistryError(f"Target record {path.name} exceeds {MAX_RECORD_BYTES} byte limit.")
+        with os.fdopen(descriptor, "rb", closefd=True) as stream:
+            descriptor = -1
+            raw = stream.read(MAX_RECORD_BYTES + 1)
+            after = os.fstat(stream.fileno())
+        if len(raw) > MAX_RECORD_BYTES:
+            raise RegistryError(f"Target record {path.name} exceeds {MAX_RECORD_BYTES} byte limit.")
+        if after.st_size != before.st_size or len(raw) != after.st_size:
+            raise RegistryError(f"Target record {path.name} changed while being read.")
+        text = raw.decode("utf-8", errors="strict")
+        data = json.loads(text, object_pairs_hook=_unique_object)
+    except RegistryError:
+        raise
     except (json.JSONDecodeError, UnicodeDecodeError, OSError) as exc:
         raise RegistryError(f"Cannot read target record {path.name}: {exc}") from exc
+    finally:
+        if descriptor >= 0:
+            os.close(descriptor)
     if not isinstance(data, dict):
         raise RegistryError(f"Target record {path.name} must contain a JSON object.")
     return data
@@ -126,10 +161,11 @@ def _is_iso_date(value: Any) -> bool:
 
 
 def _valid_http_url(value: Any) -> bool:
-    if not isinstance(value, str):
+    if not isinstance(value, str) or not value or value != value.strip() or any(char.isspace() for char in value):
         return False
     try:
         parsed = urlsplit(value)
+        _ = parsed.port
         return parsed.scheme in {"http", "https"} and bool(parsed.hostname) and not parsed.username and not parsed.password
     except ValueError:
         return False
