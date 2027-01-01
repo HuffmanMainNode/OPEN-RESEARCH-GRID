@@ -8,8 +8,8 @@ A milestone is complete only when implementation, tests, documentation, and revi
 - [x] Create, list, inspect, validate, export CLI
 - [x] Initial unit tests
 - [x] Linux and Windows CI workflow
-- [ ] Verify first remote CI run is green
-- [ ] Select and add an explicit open-source license
+- [x] Verify Linux/Windows Python 3.10–3.12 CI and wheel smoke tests
+- [x] Add MIT license and Python package license metadata
 - [ ] Schema migration and compatibility policy
 
 ## M1 — Research dossier quality
@@ -21,7 +21,7 @@ A milestone is complete only when implementation, tests, documentation, and revi
 
 ## M2 — Independent implementation workbench
 - [ ] Module interface and lifecycle contract
-- [ ] Reproducible build metadata
+- [x] Build source and wheel distributions; run Twine checks; generate checksums and a build-environment SBOM
 - [ ] Test-result and artifact manifests
 - [ ] Dependency/license inventory
 - [ ] Threat-model and security-review templates
