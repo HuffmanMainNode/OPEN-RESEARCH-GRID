@@ -1,0 +1,27 @@
+{
+  "schema_version": "1.0",
+  "id": "replace-with-lowercase-slug",
+  "title": "Target title",
+  "status": "proposed",
+  "created_at": "YYYY-MM-DD",
+  "updated_at": "YYYY-MM-DD",
+  "research_question": "What specific question will this research answer?",
+  "scope": {"in_scope": [], "out_of_scope": []},
+  "sources": [{
+    "title": "Source title",
+    "url": "https://example.org/documentation",
+    "accessed_at": "YYYY-MM-DD",
+    "evidence_level": "DOCUMENTED",
+    "notes": "Describe the material actually reviewed and its limitations."
+  }],
+  "capabilities": [{
+    "name": "Capability name",
+    "description": "Observable behavior or documented feature.",
+    "evidence_level": "UNKNOWN",
+    "validation_method": "How will this be tested?"
+  }],
+  "implementation": {"approach": "", "status": "not_started", "notes": []},
+  "validation": {"status": "not_run", "checks": [], "known_limitations": []},
+  "release_review": {"security_reviewed": false, "license_reviewed": false, "privacy_reviewed": false},
+  "notes": []
+}
