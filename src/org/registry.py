@@ -147,12 +147,12 @@ def validate_target(record: dict[str, Any]) -> list[str]:
             for field in ("title", "url", "accessed_at", "evidence_level"):
                 if not isinstance(source.get(field), str) or not source[field].strip():
                     errors.append(f"Source {index} is missing a non-empty '{field}'.")
-            if source.get("url") and not _valid_http_url(source["url"]):
+            if not _valid_http_url(source.get("url")):
                 errors.append(f"Source {index} URL must be an absolute HTTP(S) URL without embedded credentials.")
-            if source.get("accessed_at") and not _is_iso_date(source["accessed_at"]):
+            if not _is_iso_date(source.get("accessed_at")):
                 errors.append(f"Source {index} accessed_at must be an ISO 8601 calendar date (YYYY-MM-DD).")
             level = source.get("evidence_level")
-            if level and (not isinstance(level, str) or level not in EVIDENCE_LEVELS):
+            if not isinstance(level, str) or level not in EVIDENCE_LEVELS:
                 errors.append(f"Source {index} has invalid evidence_level {level!r}.")
 
     capabilities = record.get("capabilities", [])
@@ -167,7 +167,7 @@ def validate_target(record: dict[str, Any]) -> list[str]:
                 if not isinstance(capability.get(field), str) or not capability[field].strip():
                     errors.append(f"Capability {index} is missing a non-empty '{field}'.")
             level = capability.get("evidence_level")
-            if level and level not in EVIDENCE_LEVELS:
+            if not isinstance(level, str) or level not in EVIDENCE_LEVELS:
                 errors.append(f"Capability {index} has invalid evidence_level {level!r}.")
 
     scope = record.get("scope")
