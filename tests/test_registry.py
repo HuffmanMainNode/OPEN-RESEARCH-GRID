@@ -76,8 +76,11 @@ def test_non_object_json_is_rejected(tmp_path):
         load_target("array", tmp_path)
 
 
-def test_new_record_passes_initial_schema_validation(tmp_path):
-    assert validate_target(new_target("sample-library", registry=tmp_path)) == []
+def test_new_record_is_created_as_incomplete_draft(tmp_path):
+    item = new_target("sample-library", registry=tmp_path)
+    assert any("research_question" in error for error in validate_target(item))
+    item["research_question"] = "What documented behavior does this target expose?"
+    assert validate_target(item) == []
 
 
 def test_valid_source_and_capability_pass(tmp_path):
