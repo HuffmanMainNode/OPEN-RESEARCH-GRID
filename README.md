@@ -65,13 +65,13 @@ This project supports authorized research, public-source study, interoperability
 
 Read [SECURITY.md](SECURITY.md) and [CONTRIBUTING.md](CONTRIBUTING.md). Use established cryptographic standards and maintained libraries; do not invent cryptographic primitives.
 
-## License status
+## License
 
-No license has been selected yet. Until an explicit license is added, default copyright rules apply; do not assume reuse, modification, or redistribution is permitted. This decision is tracked in [ROADMAP.md](ROADMAP.md).
+MIT. See [LICENSE](LICENSE). Third-party materials, if added, retain their original license and attribution requirements.
 
 ## Testing and releases
 
-CI verifies Linux and Windows on Python 3.10–3.12, including compilation, automated tests, dependency consistency, source/wheel builds, and installed-wheel CLI smoke tests. See [quality gates](docs/testing/QUALITY-GATES.md) and the mandatory [pre-release checklist](PRE-RELEASE-CHECKLIST.md).
+CI verifies Linux and Windows on Python 3.10–3.12, including compilation, automated tests, dependency consistency, source/wheel builds, and installed-wheel CLI smoke tests. Tag-triggered packaging produces source and wheel distributions plus SHA-256 checksums; it does not publish a GitHub Release automatically. See [quality gates](docs/testing/QUALITY-GATES.md) and the mandatory [pre-release checklist](PRE-RELEASE-CHECKLIST.md).
 
 ## Roadmap and contribution
 
